@@ -2620,8 +2620,7 @@ var qrcode = function() {
     intro.classList.add('opening'); gate.classList.add('opening'); playMusic();
     setTimeout(() => { intro.classList.add('gone'); document.body.classList.remove('locked'); document.getElementById('nav').classList.add('show'); if (hasMusic) mbtn.classList.add('ready'); startFx(); revealVisible();
       abtn.classList.add('ready');
-      let seen = false; try { seen = localStorage.getItem('kd_seen') === '1'; localStorage.setItem('kd_seen', '1'); } catch (e) {}
-      if (!seen) setTimeout(() => startAuto(document.getElementById('day1').offsetTop), 2200); }, 3000);
+      setTimeout(() => startAuto(document.getElementById('day1').offsetTop), 500); }, 3000);
   }
   intro.addEventListener('click', open);
 
@@ -2648,7 +2647,7 @@ var qrcode = function() {
   }
   abtn.addEventListener('click', e => { e.stopPropagation(); auto ? stopAuto() : startAuto(Infinity); });
   ['touchmove', 'wheel', 'keydown'].forEach(ev => window.addEventListener(ev, e => { if (abtn.classList.contains('ready') && !abtn.contains(e.target)) stopAuto(true); }, { passive: true }));
-  window.addEventListener('touchstart', e => { if (auto && !abtn.contains(e.target)) stopAuto(false); }, { passive: true });
+  ['touchstart', 'mousedown', 'click'].forEach(ev => window.addEventListener(ev, e => { if (auto && !abtn.contains(e.target)) stopAuto(false); }, { passive: true, capture: true }));
   const splash = c => { c.classList.remove('again'); void c.offsetWidth; c.classList.add('again'); };
   document.querySelectorAll('.haldi').forEach(c => c.addEventListener('click', e => { if (!e.target.closest('a')) splash(c); }));
   const ho = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting && opened) splash(e.target); }), { threshold: .6 });
