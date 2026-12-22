@@ -2656,10 +2656,17 @@ var qrcode = function() {
   intro.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
 
   // reveal on scroll
-  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting && opened) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .15 });
-  const items = document.querySelectorAll('.rv, .rv-s');
-  items.forEach(el => io.observe(el));
-  function revealVisible() { items.forEach(el => { const r = el.getBoundingClientRect(); if (r.top < innerHeight * .95 && r.bottom > 0) { el.classList.add('in'); io.unobserve(el); } }); }
+  // reveal on scroll: measured from each element's box (not its clipped area), so the write-in names always appear
+  let pending = [...document.querySelectorAll('.rv, .rv-s')];
+  function revealVisible() {
+    if (!opened) return;
+    const h = window.innerHeight;
+    pending = pending.filter(el => { const r = el.getBoundingClientRect(); if (r.top < h * .92 && r.bottom > 0) { el.classList.add('in'); return false; } return true; });
+  }
+  let ticking = false;
+  const onScroll = () => { if (!ticking) { ticking = true; requestAnimationFrame(() => { ticking = false; revealVisible(); }); } };
+  window.addEventListener('scroll', onScroll, { passive: true }); window.addEventListener('resize', onScroll);
+  setInterval(revealVisible, 700);   // safety net for any browser that skips scroll events
 
   // countdown to Hast Melap, 22 Feb 2027 12:39 IST
   const target = Date.UTC(2027, 1, 22, 7, 9, 0);
