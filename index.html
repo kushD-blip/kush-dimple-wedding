@@ -198,14 +198,19 @@ button.btn{font-family:Marcellus;font-size:12px;letter-spacing:1.3px;line-height
 .haldi .swatch{animation:dot 1.8s ease-in-out 3.4s 3}
 @keyframes dot{50%{transform:scale(1.5);box-shadow:0 0 0 6px rgba(123,30,43,.18)}}
 .haldi .replay{display:block;font-family:Marcellus;font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:#7B1E2B;opacity:.75;margin-top:6px}
+/* auto-scroll button */
+#auto{position:fixed;top:calc(12px + env(safe-area-inset-top));left:12px;z-index:30;width:32px;height:32px;border-radius:50%;border:1px solid rgba(176,136,72,.55);
+  background:rgba(255,251,246,.7);box-shadow:0 2px 6px rgba(70,25,43,.12);display:none;align-items:center;justify-content:center;cursor:pointer;padding:0;color:var(--rose);font-size:10px;opacity:.75;transition:opacity .4s}
+#auto.ready{display:flex} #auto.gone{opacity:0;pointer-events:none} #auto .is{display:none;gap:3px} #auto .is i{width:2.5px;height:10px;background:var(--rose);border-radius:1px}
+#auto.on .ip{display:none} #auto.on .is{display:flex}
 /* music */
-#music{position:fixed;top:calc(14px + env(safe-area-inset-top));right:14px;z-index:30;width:48px;height:48px;border-radius:50%;border:1.5px solid var(--gold);
-  background:rgba(255,251,246,.92);box-shadow:0 6px 16px rgba(70,25,43,.25);display:none;align-items:center;justify-content:center;gap:3px;cursor:pointer;padding:0}
+#music{position:fixed;top:calc(12px + env(safe-area-inset-top));right:12px;z-index:30;width:32px;height:32px;border-radius:50%;border:1px solid rgba(176,136,72,.55);
+  background:rgba(255,251,246,.7);box-shadow:0 2px 6px rgba(70,25,43,.12);display:none;align-items:center;justify-content:center;gap:2px;cursor:pointer;padding:0;opacity:.8}
 #music.ready{display:flex}
-#music b{width:3px;height:8px;background:var(--rose);border-radius:2px}
+#music b{width:2px;height:5px;background:var(--rose);border-radius:1px}
 #music.on b{animation:eq 1s ease-in-out infinite} #music.on b:nth-child(2){animation-delay:.2s} #music.on b:nth-child(3){animation-delay:.4s} #music.on b:nth-child(4){animation-delay:.1s}
-@keyframes eq{0%,100%{height:6px}50%{height:20px}}
-#music:not(.on):after{content:"";position:absolute;width:30px;height:1.5px;background:var(--rose);transform:rotate(-45deg)}
+@keyframes eq{0%,100%{height:4px}50%{height:13px}}
+#music:not(.on):after{content:"";position:absolute;width:20px;height:1px;background:var(--rose);transform:rotate(-45deg)}
 @media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important} .rv,.rv-s{opacity:1;transform:none;clip-path:none} .draw{stroke-dashoffset:0}}
 @media (max-width:480px){.contacts{grid-template-columns:1fr} .sheet{margin:10px 0} .panel{padding:26px 8px 22px} .panel .who{font-size:15px;letter-spacing:1px} .panel .kicker{letter-spacing:2px!important} .panel .caps{letter-spacing:1px!important} .panel .body{font-size:18.5px} .note{font-size:14.5px!important}}
 @media (max-width:420px){.sheet{padding:54px 20px 40px} .ev{padding-right:12px} .time{width:72px} .venue{flex-direction:column;text-align:center} .cdate{font-size:15px;letter-spacing:1.6px} .married{letter-spacing:4px;font-size:13px}}
@@ -231,6 +236,7 @@ button.btn{font-family:Marcellus;font-size:12px;letter-spacing:1.3px;line-height
   </div>
   <p class="itap" id="itap">Touch the seal to open the doors</p>
 </div>
+<button id="auto" type="button" aria-label="Start or stop automatic scrolling"><span class="ip">&#9654;</span><span class="is"><i></i><i></i></span></button>
 <button id="music" type="button" aria-label="Play or pause music"><b></b><b></b><b></b><b></b></button>
 <audio id="bgm" src="music.mp3" loop preload="auto"></audio>
 <div id="fx" aria-hidden="true"></div>
@@ -2600,6 +2606,7 @@ var qrcode = function() {
 </script>
 <script>
 (() => {
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; window.scrollTo(0, 0);
   const intro = document.getElementById('intro'), gate = document.getElementById('gate');
   const audio = document.getElementById('bgm'), mbtn = document.getElementById('music');
   let opened = false, hasMusic = true;
@@ -2611,9 +2618,37 @@ var qrcode = function() {
   function open() {
     if (opened || !ready) return; opened = true;
     intro.classList.add('opening'); gate.classList.add('opening'); playMusic();
-    setTimeout(() => { intro.classList.add('gone'); document.body.classList.remove('locked'); document.getElementById('nav').classList.add('show'); if (hasMusic) mbtn.classList.add('ready'); startFx(); revealVisible(); }, 3000);
+    setTimeout(() => { intro.classList.add('gone'); document.body.classList.remove('locked'); document.getElementById('nav').classList.add('show'); if (hasMusic) mbtn.classList.add('ready'); startFx(); revealVisible();
+      abtn.classList.add('ready');
+      let seen = false; try { seen = localStorage.getItem('kd_seen') === '1'; localStorage.setItem('kd_seen', '1'); } catch (e) {}
+      if (!seen) setTimeout(() => startAuto(document.getElementById('day1').offsetTop), 2200); }, 3000);
   }
   intro.addEventListener('click', open);
+
+  // gentle automatic scrolling after the doors open; any touch, wheel or key stops it
+  const abtn = document.getElementById('auto');
+  const SPEED = 42;                                  // pixels per second
+  let auto = false, last = 0, pos = 0, raf = 0, limit = Infinity;
+  function step(ts) {
+    if (!auto) return;
+    const dt = last ? Math.min(.05, (ts - last) / 1000) : 0; last = ts;
+    pos += SPEED * dt; window.scrollTo(0, pos);
+    if (pos >= Math.min(limit, document.documentElement.scrollHeight - window.innerHeight - 1)) { stopAuto(); return; }
+    raf = requestAnimationFrame(step);
+  }
+  function startAuto(stopAt) {
+    if (auto || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    limit = typeof stopAt === 'number' ? stopAt : Infinity;
+    document.documentElement.style.scrollBehavior = 'auto';
+    auto = true; last = 0; pos = window.scrollY; abtn.classList.add('on'); raf = requestAnimationFrame(step);
+  }
+  function stopAuto(byUser) {
+    if (auto) { auto = false; cancelAnimationFrame(raf); abtn.classList.remove('on'); document.documentElement.style.scrollBehavior = ''; }
+    if (byUser) abtn.classList.add('gone');
+  }
+  abtn.addEventListener('click', e => { e.stopPropagation(); auto ? stopAuto() : startAuto(Infinity); });
+  ['touchmove', 'wheel', 'keydown'].forEach(ev => window.addEventListener(ev, e => { if (abtn.classList.contains('ready') && !abtn.contains(e.target)) stopAuto(true); }, { passive: true }));
+  window.addEventListener('touchstart', e => { if (auto && !abtn.contains(e.target)) stopAuto(false); }, { passive: true });
   const splash = c => { c.classList.remove('again'); void c.offsetWidth; c.classList.add('again'); };
   document.querySelectorAll('.haldi').forEach(c => c.addEventListener('click', e => { if (!e.target.closest('a')) splash(c); }));
   const ho = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting && opened) splash(e.target); }), { threshold: .6 });
